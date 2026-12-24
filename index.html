@@ -10,12 +10,12 @@ h1{font:normal 4.9vw 'Snell Roundhand','Brush Script MT',cursive;margin:0 0 20px
 nav{position:fixed;top:0;right:0;padding:20px;opacity:0;transition:opacity .35s}
 nav:hover,nav:focus-within,nav.open{opacity:1}
 button{background:transparent;color:#fff5da;border:0;padding:12px;cursor:pointer;text-shadow:0 0 8px #000}
-video{display:none!important}
+video{position:fixed;left:0;top:0;width:1px;height:1px;opacity:.001;pointer-events:none}
 @media(max-aspect-ratio:11/10){header{left:0;right:0;top:11%}h1{font-size:min(12vw,6vh);margin-bottom:8px}nav{padding:6px}#to{margin:1px 0 9px}header{top:6%}}
 @media(prefers-reduced-motion:reduce){nav{transition:none}}
 </style>
 <canvas id="sky"></canvas><header><h1>Merry Christmas</h1><div id="to">to <span>晓婷</span></div><div id="message"></div></header>
-<video playsinline muted hidden></video><audio loop src="./frost.mp3"></audio>
+<video playsinline muted autoplay></video><audio loop src="./frost.mp3"></audio>
 <nav><button id="music">♫ 播放音乐</button><button id="cam">开启手势</button><button id="auto">重播</button></nav>
 <script src="./three.js"></script><script>
 const $=s=>document.querySelector(s),sky=$('#sky'),cam=$('#cam'),video=$('video'),header=$('header'),player=$('audio'),music=$('#music')
@@ -323,11 +323,11 @@ function arcCenter(){
    xx+=x*x;xy+=x*y;yy+=y*y;u+=r*x;v+=r*y
  }
  let det=xx*yy-xy*xy
- if(det<.022*(xx+yy)**2)return null
+ if(det<.008*(xx+yy)**2)return null
  cx+=(u*yy-v*xy)/det;cy+=(v*xx-u*xy)/det
  let radius=0
  for(let p of stroke)radius+=Math.hypot(p.x-cx,p.y-cy)/n
- if(radius<.035*h||radius>.53*h)return null
+ if(radius<.02*h||radius>.95*h)return null
  return {x:cx,y:cy,r:radius}
 }
 function release(){
@@ -345,7 +345,7 @@ function follow(x,y,t){
  }
  if(t-lastInput>320&&!drag)resetStroke()
  lastInput=t
- if(formed)aim(x,y,t)
+ aim(x,y,t)
  let prev=stroke[stroke.length-1]
  if(!prev){stroke.push({x,y});return}
  let dx=x-prev.x,dy=y-prev.y,step=Math.hypot(dx,dy)
@@ -357,14 +357,24 @@ function follow(x,y,t){
 
  const fit=arcCenter()
  if(!formed){
+   let ok=false
    if(fit){
      const first=stroke[0]
      const span=Math.hypot(first.x-x,first.y-y)
-     if(span>fit.r*1.12){
-       introStart=t
-       release()
-     }
+     if(span>fit.r*.95)ok=true
    }
+   if(!ok&&stroke.length>=10){
+     let mx=0,my=0
+     for(let p of stroke){mx+=p.x/stroke.length;my+=p.y/stroke.length}
+     let sweep=0,rad=0
+     for(let i=1;i<stroke.length;i++){
+       let ax=stroke[i-1].x-mx,ay=stroke[i-1].y-my,bx=stroke[i].x-mx,by=stroke[i].y-my
+       rad+=Math.hypot(bx,by)/(stroke.length-1)
+       sweep+=Math.atan2(ax*by-ay*bx,ax*bx+ay*by)
+     }
+     if(rad>.025*h&&Math.abs(sweep)>3.2)ok=true
+   }
+   if(ok){introStart=t;release()}
    return
  }
  if(fit){
@@ -381,7 +391,7 @@ function follow(x,y,t){
    goal+=Math.max(-.68,Math.min(.68,delta))
 }
 function glide(t,dt){
- const active=(formed||automatic)&&(!!drag||t-tipAt<420)
+ const active=!!drag||t-tipAt<420
  U.cursor.value.lerp(mouse,1-Math.exp(-dt/92))
  U.hover.value+=((active?1:0)-U.hover.value)*(1-Math.exp(-dt/(active?85:200)))
 }
@@ -552,7 +562,7 @@ function gesture(hands,t=performance.now()){
  if(armed&&gap>.62&&t>=lock&&n<4&&t-armed.t<300){
  armed=null;lightStar(t);release();return
  }
- const loneIndex=index&&!ring&&!little&&(!middle||dist(l[8],l[12])<palm*.29)
+ const loneIndex=(!formed&&!automatic)?(index&&n<4):(index&&!ring&&!little&&(!middle||dist(l[8],l[12])<palm*.29))
  if(loneIndex)pointingAt=t
  if(t-pointingAt<168&&(loneIndex||n===1)){
  let x=1-l[8].x,y=l[8].y
@@ -592,7 +602,7 @@ async function loadModel(){
 }
 function preloadModel(){return modelPromise??=loadModel().then(m=>model=m).catch(e=>{modelPromise=null;throw e})}
 function stop(){
- stream?.getTracks().forEach(t=>t.stop());stream=null;resetHand();video.hidden=true;cam.textContent='开启手势'
+ stream?.getTracks().forEach(t=>t.stop());stream=null;resetHand();cam.textContent='开启手势'
 }
 onpagehide=stop
 playShow()
