@@ -10,16 +10,12 @@ h1{font:normal 4.9vw 'Snell Roundhand','Brush Script MT',cursive;margin:0 0 20px
 nav{position:fixed;top:0;right:0;padding:20px;opacity:0;transition:opacity .35s}
 nav:hover,nav:focus-within,nav.open{opacity:1}
 button{background:transparent;color:#fff5da;border:0;padding:12px;cursor:pointer;text-shadow:0 0 8px #000}
-#invite{position:fixed;left:0;right:0;top:32%;pointer-events:none;color:#ffe7bc;text-shadow:0 2px 12px #020915;letter-spacing:.18em}
-#invite button{pointer-events:auto;letter-spacing:.12em;border-bottom:1px solid #f4d3a973;margin-top:12px;padding:9px 3px}
-#invite p{font:italic clamp(30px,5vw,68px) Georgia,serif;margin:0 0 20px;letter-spacing:.015em}
 video{display:none!important}
 @media(max-aspect-ratio:11/10){header{left:0;right:0;top:11%}h1{font-size:min(12vw,6vh);margin-bottom:8px}nav{padding:6px}#to{margin:1px 0 9px}header{top:6%}}
 @media(prefers-reduced-motion:reduce){nav{transition:none}}
 </style>
 <canvas id="sky"></canvas><header><h1>Merry Christmas</h1><div id="to">to <span>晓婷</span></div><div id="message"></div></header>
-<video playsinline muted hidden></video><audio loop src="frost.mp3"></audio>
-<div id="invite"><p>Merry Christmas</p><span id="hint">在屏幕上画个圈，点亮圣诞树</span><br><button id="enable">开启手势</button></div>
+<video playsinline muted hidden></video><audio loop src="./frost.mp3"></audio>
 <nav><button id="music">♫ 播放音乐</button><button id="cam">开启手势</button><button id="auto">重播</button></nav>
 <script src="./three.js"></script><script>
 const $=s=>document.querySelector(s),sky=$('#sky'),cam=$('#cam'),video=$('video'),header=$('header'),player=$('audio'),music=$('#music')
@@ -38,7 +34,7 @@ function resize(){
  U.ratio.value=w/h;U.screen.value=sky.height;U.tree.value=Math.min(w/h>1.1?.985:.735,w/h*1.3)
 }
 onresize=resize;resize()
-U.lake={value:new T.TextureLoader().load('lake.png')}
+U.lake={value:new T.TextureLoader().load('./lake.png')}
 U.cursor={value:new T.Vector2(.5,.5)}
 for(let k of ['pulse','hover','phase','tail'])U[k]={value:0}
 const N=61000,tau=pi*2,rand=()=>R()-.5,choose=a=>a[Math.floor(R()*a.length)]
@@ -354,7 +350,7 @@ function follow(x,y,t){
  if(!prev){stroke.push({x,y});return}
  let dx=x-prev.x,dy=y-prev.y,step=Math.hypot(dx,dy)
  const unit=Math.min(w,h)
- if(step<(drag?(formed?.0015:.008):.009)*unit)return
+ if(step<(drag?.0015:.009)*unit)return
  if(!drag&&step>unit*.42){resetStroke();stroke.push({x,y});return}
  stroke.push({x,y})
  if(stroke.length>56)stroke.shift()
@@ -468,7 +464,6 @@ function frame(t){
  if(i!==mode)select(i,false,t)
  }
 
- $('#invite').hidden=automatic||formed||introStart!==null
  const clock=automatic?sec:1.32/.74+(introStart===null?0:Math.max(0,t-introStart)*.001)
  let phase=clock-Math.min(1.65,clock*.26)
  if(!automatic&&!formed&&phase>=6.2){
@@ -595,21 +590,19 @@ async function loadModel(){
  return HandLandmarker.createFromOptions({wasmLoaderPath:new URL('wasm.js',location.href).href,wasmBinaryPath:new URL('wasm.wasm',location.href).href},{baseOptions:{modelAssetPath:new URL('model',location.href).href},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.42,minHandPresenceConfidence:.42,minTrackingConfidence:.45})
 }
 function stop(){
- stream?.getTracks().forEach(t=>t.stop());stream=null;resetHand();video.hidden=true;cam.textContent='开启手势';enable.hidden=false;hint.textContent='在屏幕上画个圈，点亮圣诞树'
+ stream?.getTracks().forEach(t=>t.stop());stream=null;resetHand();video.hidden=true;cam.textContent='开启手势'
 }
 onpagehide=stop
-const enable=$('#enable'),hint=$('#hint')
-enable.onclick=()=>cam.click()
-summon()
+playShow()
 cam.onclick=async()=>{
  if(stream)return stop()
  if(player.paused)player.play().then(()=>music.textContent='♫ 静音').catch(()=>{})
- cam.disabled=enable.disabled=true;enable.textContent=cam.textContent='准备中…'
+ cam.disabled=true;cam.textContent='准备中…'
  try{
- stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false})
  model??=await loadModel()
- video.srcObject=stream;await video.play();resetHand();if(automatic)summon();cam.textContent='关闭手势';enable.hidden=true;hint.textContent='伸出食指，在空中画个圈';document.activeElement?.blur();requestAnimationFrame(track)
- }catch(e){stop();hint.textContent='相机未开启，仍可在屏幕上画圈';if($('#invite').hidden)menu()}
- finally{cam.disabled=enable.disabled=false;enable.textContent='开启手势'}
+ stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false})
+ video.srcObject=stream;await video.play();resetHand();summon();cam.textContent='关闭手势';menu();requestAnimationFrame(track)
+ }catch(e){stop();cam.textContent='相机不可用，点击重试';menu()}
+ finally{cam.disabled=false}
 }
 </script></html>
