@@ -589,9 +589,9 @@ function gesture(hands,t=performance.now()){
 }
 function track(t){
  if(!stream)return
- if((formed||(!automatic&&introStart===null))&&t-stamp>=21&&video.readyState>=2&&prevFrame!==video.currentTime){
+ if(model&&(formed||(!automatic&&introStart===null))&&t-stamp>=21&&video.readyState>=2&&video.videoWidth>0&&prevFrame!==video.currentTime){
  stamp=t;prevFrame=video.currentTime
- gesture(model.detectForVideo(video,t).landmarks,t)
+ try{gesture(model.detectForVideo(video,t).landmarks,t)}catch(e){}
  }
  requestAnimationFrame(track)
 }
@@ -606,15 +606,17 @@ function stop(){
 }
 onpagehide=stop
 playShow()
-setTimeout(()=>preloadModel().catch(()=>{}),2000)
+preloadModel().catch(()=>{})
 cam.onclick=async()=>{
  if(stream)return stop()
  if(player.paused)player.play().then(()=>music.textContent='♫ 静音').catch(()=>{})
- cam.disabled=true;cam.textContent='准备中…'
+ cam.disabled=true;cam.textContent='开启相机中…';menu()
  try{
- model??=await preloadModel()
- stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false})
- video.srcObject=stream;await video.play();resetHand();summon();cam.textContent='关闭手势';menu();requestAnimationFrame(track)
+ const mp=model?Promise.resolve(model):preloadModel()
+ stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false})
+ video.srcObject=stream;await video.play()
+ if(!model){cam.textContent='加载模型中…';menu();model=await mp}
+ resetHand();summon();cam.textContent='关闭手势';menu();requestAnimationFrame(track)
  }catch(e){stop();cam.textContent='相机不可用，点击重试';menu()}
  finally{cam.disabled=false}
 }
